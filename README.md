@@ -1,10 +1,20 @@
 # Energy analysis of the protein-protein interfaces of PKLR (2VGB)
 
 Biophysics energy analysis project, 2026-27.
-Human erythrocyte pyruvate kinase, PDB entry **2VGB**, interface between
-chains A and B.
+Human erythrocyte pyruvate kinase, PDB entry **2VGB**. The A-B interface is
+analysed in full; the A-C interface is measured for comparison.
 
-## Contents
+## Repository layout
+
+| folder | contents |
+|---|---|
+| (root) | the pipeline scripts |
+| `data/` | prepared structure, PDBQT and van der Waals parameters |
+| `results/` | per-residue energies and alanine scanning, as CSV |
+| `figures/` | the eight figures used in the report |
+| `foldx/` | FoldX outputs, with the per-run files in `per_run_outputs.zip` |
+
+## Scripts
 
 | file | what it does |
 |---|---|
@@ -26,7 +36,8 @@ conda create -n biophysics -c conda-forge -c bioconda -c salilab \
 ```
 
 NACCESS is built from the course repository (`csh install.scr`, needs
-gfortran). FoldX 5.1 requires a separate academic licence.
+gfortran). FoldX 5.1 requires a separate academic licence and is not
+redistributed here.
 
 ## How to reproduce
 
@@ -43,17 +54,21 @@ python prepare_files_from_gromacs.py --output_prefix 2vgb_amberff \
 
 # 3. interaction energy and alanine scanning
 NAC=path/to/NACCESS/naccess
-python analysis.py --vdw 2vgb_amberff.vdwprm --naccess $NAC \
-       --ch1 A --ch2 B --dist 6.0 --check 2vgb_amberff.pdbqt
+python analysis.py --vdw data/2vgb_amberff.vdwprm --naccess $NAC \
+       --ch1 A --ch2 B --dist 6.0 --check data/2vgb_amberff.pdbqt
+
+# the second interface
+python analysis.py --vdw data/2vgb_amberff.vdwprm --naccess $NAC \
+       --ch1 A --ch2 C --dist 6.0 data/2vgb_amberff.pdbqt
 
 # cut-off validation
 for d in 4.0 8.0 0; do
-  python analysis.py --vdw 2vgb_amberff.vdwprm --naccess $NAC \
-         --ch1 A --ch2 B --dist $d --prefix AB_d$d 2vgb_amberff.pdbqt
+  python analysis.py --vdw data/2vgb_amberff.vdwprm --naccess $NAC \
+         --ch1 A --ch2 B --dist $d --prefix AB_d$d data/2vgb_amberff.pdbqt
 done
 
 # 4. figures
-python plots.py --energies AB_energies.csv
+python plots.py --energies results/AB_energies.csv
 pymol -cq figures.pml
 pymol -cq contacts.pml
 
@@ -69,7 +84,7 @@ foldx --command=BuildModel --mutant-file=individual_list.txt \
 bash analyse_mutants.sh
 ```
 
-## Two things worth knowing about the code
+## Three things worth knowing about the code
 
 **The totals are not the sum of the per-residue values.** Each residue's
 energy is its interaction with the whole other chain, so adding the values
@@ -77,6 +92,17 @@ over the residues of both chains counts every atom pair twice. `analysis.py`
 halves the electrostatic and van der Waals sums to obtain the interaction
 energy, and leaves the solvation term as it is, because each residue
 contributes its own buried surface only once. Both numbers are printed.
+
+**The van der Waals parameters are combined geometrically**, following the
+Good-Hope rules derived in the course document on combination rules:
+
+```
+eps_ij = sqrt(eps_i * eps_j)      sigma_ij = sqrt(sigma_i * sigma_j)
+```
+
+so that `sigma_ij^12 = (sigma_i * sigma_j)^6` and
+`sigma_ij^6 = (sigma_i * sigma_j)^3`. The arithmetic (Lorentz-Berthelot)
+rule for sigma gives a different interaction energy for the same structure.
 
 **The Mehler-Solmajer dielectric uses a plus sign:**
 
